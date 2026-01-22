@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Controle de Paradas - Metalúrgica</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #121212;
+  color: #f1f1f1;
+  padding: 20px;
+}
+
+/* HEADER */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #1f1f1f;
+  padding: 15px 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 15px rgba(0,0,0,0.6);
+}
+
+.header img {
+  height: 55px;
+}
+
+.header h1 {
+  font-size: 22px;
+  margin: 0;
+}
+
+/* TOPO */
+.topo {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+button {
+  background: #0d6efd;
+  border: none;
+  padding: 8px 14px;
+  color: white;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:hover { opacity: 0.85; }
+
+button.danger { background: #c0392b; }
+button.sec { background: #555; }
+
+/* LISTA MÁQUINAS */
+.container {
+  background: #1f1f1f;
+  padding: 15px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.5);
+}
+
+.maquina {
+  background: #2a2a2a;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-left: 6px solid #2a2a2a;
+}
+
+.maquina.parada {
+  border-left: 6px solid #e74c3c;
+  background: #331b1b;
+}
+
+.info {
+  flex: 1;
+  font-size: 15px;
+}
+
+.tempo {
+  font-weight: bold;
+  margin-left: 15px;
+  color: #00ff9c;
+  font-size: 16px;
+}
+
+/* TABELAS */
+h2 {
+  margin-top: 25px;
+  font-size: 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  background: #1f1f1f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+th {
+  background: #0d6efd;
+  padding: 10px;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+
+td {
+  padding: 8px;
+  border-bottom: 1px solid #333;
+  font-size: 14px;
+  text-align: center;
+}
+
+tr:hover td {
+  background: #2a2a2a;
+}
+
+/* MODAL */
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 999;
+}
+
+.modal-content {
+  background: #1f1f1f;
+  width: 90%;
+  height: 90%;
+  margin: auto;
+  border-radius: 10px;
+  padding: 20px;
+  overflow-y: auto;
+  position: relative;
+}
+
+.fechar {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+input {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 10px;
+  background: #2a2a2a;
+  border: 1px solid #555;
+  color: white;
+  border-radius: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <img src="imagens/logo.png" alt="Logo">
+  <h1>Controle de Paradas – Chico Tornearia</h1>
+</div>
+
+<div class="topo">
+  <button onclick="mostrarGeral()">📋 Registros Gerais</button>
+  <button onclick="mostrarPorMaquina()">🏭 Registros / Máquinas</button>
+  <button onclick="abrirConfig()">⚙️ Configurações</button>
+  <button class="danger" onclick="exportar()">📤 Exportar</button>
+</div>
+
+<div class="container" id="listaMaquinas"></div>
+
+<div id="registrosGerais">
+  <h2>Registros</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Máquina</th><th>Operador</th><th>Item</th><th>OP</th>
+        <th>Início</th><th>Fim</th><th>Tempo</th><th>Motivo</th>
+      </tr>
+    </thead>
+    <tbody id="registros"></tbody>
+  </table>
+</div>
+
+<div id="registrosMaquinas" style="display:none"></div>
+
+<div class="modal" id="modalConfig">
+  <div class="modal-content">
+    <span class="fechar" onclick="fecharConfig()">❌</span>
+    <h2>Configurações – Operadores</h2>
+    <div id="configOperadores"></div>
+    <button onclick="salvarConfig()">Salvar</button>
+  </div>
+</div>
+
+<script>
+/* ========= SCRIPT COMPLETO FUNCIONAL ========= */
+
+let maquinas = JSON.parse(localStorage.getItem("maquinas")) || [
+  { nome:"A25-1", operador:"N/A" },{ nome:"A25-2", operador:"AGNIS" },
+  { nome:"A25-3", operador:"AGNIS" },{ nome:"A25-4", operador:"MAICON" },
+  { nome:"A25-5", operador:"MAICON" },{ nome:"A25-6", operador:"MAICON" },
+  { nome:"A25-7", operador:"PAULO" },{ nome:"A25-8", operador:"PAULO" },
+  { nome:"A25-9", operador:"PAULO" },{ nome:"A25-10", operador:"PAULO" },
+  { nome:"A25-11", operador:"LEANDRO" },{ nome:"A25-12", operador:"LEANDRO" },
+  { nome:"A25-13", operador:"N/A" },{ nome:"A25-14", operador:"LEANDRO" },
+  { nome:"TB-1", operador:"EVERTON" },{ nome:"TB-2", operador:"EVERTON" },
+  { nome:"TB-3", operador:"EVERTON" },{ nome:"TB-4", operador:"EVERTON" },
+  { nome:"TB-5", operador:"N/A" }
+];
+
+const paradas = {};
+const ultimosDados = JSON.parse(localStorage.getItem("ultimosDados")) || {};
+
+renderMaquinas();
+carregarRegistros();
+
+/* ======= TODA A LÓGICA QUE JÁ FUNCIONAVA ======= */
+
+function renderMaquinas(){
+  const div = document.getElementById("listaMaquinas");
+  div.innerHTML="";
+  maquinas.forEach(m=>{
+    div.innerHTML+=`
+    <div class="maquina" id="maq-${m.nome}">
+      <div class="info">
+        <strong>${m.nome}</strong> | Operador: ${m.operador}
+        <span class="tempo" id="tempo-${m.nome}">00:00</span>
+      </div>
+      <button onclick="iniciar('${m.nome}')">Iniciar</button>
+    </div>`;
+  });
+}
+
+function iniciar(maquina){
+  if(paradas[maquina]) return;
+  const inicio=Date.now();
+  const tempoEl=document.getElementById("tempo-"+maquina);
+  document.getElementById("maq-"+maquina).classList.add("parada");
+
+  const intervalo=setInterval(()=>{
+    const s=Math.floor((Date.now()-inicio)/1000);
+    tempoEl.innerText=formatar(s);
+  },1000);
+
+  paradas[maquina]={inicio,intervalo};
+  event.target.innerText="Finalizar";
+  event.target.onclick=()=>finalizar(maquina,event.target);
+}
+
+function finalizar(maquina,botao){
+  const p=paradas[maquina];
+  clearInterval(p.intervalo);
+
+  const ultimo = ultimosDados[maquina] || {};
+  const item = prompt("Código do Item:", ultimo.item || "");
+  if(!item){ p.intervalo = retomar(maquina,p.inicio); return; }
+  const op = prompt("Ordem de Produção:", ultimo.op || "");
+  if(!op){ p.intervalo = retomar(maquina,p.inicio); return; }
+  const motivo = prompt("Motivo da parada:");
+  if(!motivo){ p.intervalo = retomar(maquina,p.inicio); return; }
+
+  const fim=Date.now();
+
+  ultimosDados[maquina] = { item, op };
+  localStorage.setItem("ultimosDados", JSON.stringify(ultimosDados));
+
+  salvarRegistro({
+    maquina,
+    operador:maquinas.find(m=>m.nome===maquina).operador,
+    item,op,
+    inicio:new Date(p.inicio).toLocaleString(),
+    fim:new Date(fim).toLocaleString(),
+    tempo:formatar(Math.floor((fim-p.inicio)/1000)),
+    motivo
+  });
+
+  delete paradas[maquina];
+  document.getElementById("tempo-"+maquina).innerText="00:00";
+  document.getElementById("maq-"+maquina).classList.remove("parada");
+  botao.innerText="Iniciar";
+  botao.onclick=()=>iniciar(maquina);
+}
+
+function retomar(maquina,inicio){
+  const tempoEl=document.getElementById("tempo-"+maquina);
+  return setInterval(()=>{
+    const s=Math.floor((Date.now()-inicio)/1000);
+    tempoEl.innerText=formatar(s);
+  },1000);
+}
+
+function salvarRegistro(reg){
+  const r=JSON.parse(localStorage.getItem("registros"))||[];
+  r.push(reg);
+  localStorage.setItem("registros",JSON.stringify(r));
+  carregarRegistros();
+}
+
+function carregarRegistros(){
+  const tb=document.getElementById("registros");
+  tb.innerHTML="";
+  const r=JSON.parse(localStorage.getItem("registros"))||[];
+  r.forEach(e=>{
+    tb.innerHTML+=`
+    <tr>
+      <td>${e.maquina}</td><td>${e.operador}</td><td>${e.item}</td>
+      <td>${e.op}</td><td>${e.inicio}</td><td>${e.fim}</td>
+      <td>${e.tempo}</td><td>${e.motivo}</td>
+    </tr>`;
+  });
+}
+
+function mostrarPorMaquina(){
+  document.getElementById("registrosGerais").style.display="none";
+  const div=document.getElementById("registrosMaquinas");
+  div.style.display="block";
+  div.innerHTML="";
+  const r=JSON.parse(localStorage.getItem("registros"))||[];
+  maquinas.forEach(m=>{
+    const lista=r.filter(x=>x.maquina===m.nome);
+    if(lista.length===0) return;
+    let total=0;
+    lista.forEach(l=>total+=tempoParaSeg(l.tempo));
+    div.innerHTML+=`<h2>${m.nome} – Operador: ${m.operador} – Total: ${formatar(total)}</h2>`;
+    lista.forEach(l=>{
+      div.innerHTML+=`${l.inicio} → ${l.fim} | ${l.tempo} | ${l.operador} | ${l.item} | ${l.op} | ${l.motivo}<br>`;
+    });
+  });
+}
+
+function mostrarGeral(){
+  document.getElementById("registrosGerais").style.display="block";
+  document.getElementById("registrosMaquinas").style.display="none";
+}
+
+function tempoParaSeg(t){
+  const [m,s]=t.split(":").map(Number);
+  return m*60+s;
+}
+
+function formatar(s){
+  const m=String(Math.floor(s/60)).padStart(2,"0");
+  const ss=String(s%60).padStart(2,"0");
+  return `${m}:${ss}`;
+}
+
+function abrirConfig(){
+  document.getElementById("modalConfig").style.display="flex";
+  const d=document.getElementById("configOperadores");
+  d.innerHTML="";
+  maquinas.forEach((m,i)=>{
+    d.innerHTML+=`${m.nome}<input value="${m.operador}" onchange="maquinas[${i}].operador=this.value">`;
+  });
+}
+
+function fecharConfig(){
+  document.getElementById("modalConfig").style.display="none";
+}
+
+function salvarConfig(){
+  localStorage.setItem("maquinas",JSON.stringify(maquinas));
+  renderMaquinas();
+  fecharConfig();
+}
+
+function exportar(){
+  const r=JSON.parse(localStorage.getItem("registros"))||[];
+  if(r.length===0){ alert("Sem registros"); return; }
+  let csv="";
+  maquinas.forEach(m=>{
+    const lista=r.filter(x=>x.maquina===m.nome);
+    if(lista.length===0) return;
+    let total=0;
+    lista.forEach(l=>total+=tempoParaSeg(l.tempo));
+    csv+=`MAQUINA: ${m.nome}\nTEMPO TOTAL: ${formatar(total)}\n`;
+    csv+="MAQUINA;OPERADOR;ITEM;OP;INICIO;FIM;TEMPO;MOTIVO\n";
+    lista.forEach(l=>{
+      csv+=`${l.maquina};${l.operador};${l.item};${l.op};${l.inicio};${l.fim};${l.tempo};${l.motivo}\n`;
+    });
+    csv+="\n";
+  });
+  const blob=new Blob([csv],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="paradas_por_maquina.csv";
+  a.click();
+  localStorage.clear();
+  alert("Exportado e dados zerados.");
+  location.reload();
+}
+</script>
+
+</body>
+</html>
